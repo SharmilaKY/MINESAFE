@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MineSafe-Fog — Live Prototype Simulation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#11141A;
+    --panel:#1B1F28;
+    --panel-alt:#20242E;
+    --border:#2C313C;
+    --amber:#F5A623;
+    --amber-dim:#8a611f;
+    --red:#E4483C;
+    --green:#3FB68B;
+    --gray:#8992A3;
+    --cyan:#4FD3E0;
+    --text:#EDEFF2;
+    --text-dim:#98A0AF;
+    --mono:'IBM Plex Mono', monospace;
+    --sans:'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --display:'Oswald', sans-serif;
+  }
+  *{ box-sizing:border-box; }
+  html,body{
+    margin:0; padding:0; background:
+      radial-gradient(1200px 600px at 15% -10%, #1a2029 0%, transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--amber); color:#1a1200; }
+
+  .app{
+    max-width:1400px;
+    margin:0 auto;
+    padding:22px 22px 40px;
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    border-bottom:1px solid var(--border);
+    padding-bottom:16px;
+    margin-bottom:16px;
+  }
+  .brand-eyebrow{
+    font-family:var(--mono);
+    font-size:11px;
+    letter-spacing:.18em;
+    color:var(--amber);
+    text-transform:uppercase;
+    margin:0 0 6px;
+  }
+  h1{
+    font-family:var(--display);
+    font-weight:700;
+    font-size:clamp(26px,3.4vw,38px);
+    letter-spacing:.01em;
+    margin:0;
+    text-transform:uppercase;
+  }
+  h1 span{ color:var(--amber); }
+  .subtitle{
+    font-family:var(--sans);
+    color:var(--text-dim);
+    font-size:13.5px;
+    margin-top:6px;
+    max-width:52ch;
+  }
+  .hud-chips{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+  }
+  .chip{
+    font-family:var(--mono);
+    font-size:11.5px;
+    letter-spacing:.05em;
+    border:1px solid var(--border);
+    background:var(--panel);
+    border-radius:3px;
+    padding:8px 12px;
+    min-width:118px;
+    text-align:left;
+  }
+  .chip b{
+    display:block;
+    font-size:17px;
+    font-weight:600;
+    margin-top:2px;
+    color:var(--text);
+  }
+  .chip.warn b{ color:var(--amber); }
+  .chip.crit b{ color:var(--red); }
+  .chip .lbl{ color:var(--text-dim); text-transform:uppercase; }
+
+  /* ---------- CONTROLS ---------- */
+  .controls{
+    display:flex;
+    flex-wrap:wrap;
+    gap:22px;
+    align-items:center;
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:6px;
+    padding:14px 18px;
+    margin-bottom:18px;
+  }
+  .ctrl-group{ display:flex; align-items:center; gap:10px; }
+  .ctrl-group label{
+    font-family:var(--mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.08em;
+    color:var(--text-dim);
+  }
+  input[type=range]{
+    -webkit-appearance:none;
+    width:190px;
+    height:4px;
+    border-radius:2px;
+    background:linear-gradient(90deg,var(--green),var(--amber) 55%,var(--red));
+    outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:16px; height:16px;
+    border-radius:50%;
+    background:#fff;
+    border:3px solid var(--bg);
+    box-shadow:0 0 0 1px var(--border);
+    cursor:pointer;
+    margin-top:-6px;
+  }
+  input[type=range]::-moz-range-thumb{
+    width:14px; height:14px; border-radius:50%;
+    background:#fff; border:3px solid var(--bg); cursor:pointer;
+  }
+  button{
+    font-family:var(--mono);
+    font-size:11.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    background:var(--panel-alt);
+    border:1px solid var(--border);
+    color:var(--text);
+    padding:9px 14px;
+    border-radius:4px;
+    cursor:pointer;
+    transition:border-color .15s, color .15s;
+  }
+  button:hover{ border-color:var(--amber); color:var(--amber); }
+  button.primary{ border-color:var(--amber); color:var(--amber); }
+  button.danger:hover{ border-color:var(--red); color:var(--red); }
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible{
+    outline:2px solid var(--cyan); outline-offset:2px;
+  }
+
+  /* ---------- MAIN GRID ---------- */
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 380px;
+    gap:18px;
+    align-items:start;
+  }
+  @media (max-width:980px){
+    .grid{ grid-template-columns:1fr; }
+  }
+
+  .panel{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:6px;
+    overflow:hidden;
+  }
+  .panel-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:11px 14px;
+    border-bottom:1px solid var(--border);
+    background:var(--panel-alt);
+  }
+  .panel-head h2{
+    font-family:var(--display);
+    font-size:13px;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    margin:0;
+    color:var(--text-dim);
+  }
+  .panel-head .tag{
+    font-family:var(--mono);
+    font-size:10px;
+    color:var(--amber);
+    border:1px solid var(--amber-dim);
+    padding:2px 6px;
+    border-radius:3px;
+  }
+
+  /* ---------- MAP ---------- */
+  .map-scroll{
+    overflow:auto;
+    padding:14px;
+    display:flex;
+    justify-content:center;
+  }
+  .map-wrap{
+    position:relative;
+    width:900px;
+    height:560px;
+    flex:none;
+    transform-origin:top left;
+  }
+  .map-wrap svg{ position:absolute; inset:0; width:900px; height:560px; }
+  .fog-overlay{
+    position:absolute; inset:0;
+    width:900px; height:560px;
+    background:rgba(139,149,161,0.9);
+    transition:background .3s;
+    pointer-events:none;
+  }
+  .landmark{
+    font-family:var(--mono);
+    font-size:10px;
+    fill:var(--text-dim);
+    letter-spacing:.06em;
+  }
+  .legend{
+    position:absolute;
+    left:14px; bottom:14px;
+    background:rgba(17,20,26,.88);
+    border:1px solid var(--border);
+    border-radius:5px;
+    padding:9px 12px;
+    font-family:var(--mono);
+    font-size:10.5px;
+    color:var(--text-dim);
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:5px 16px;
+    pointer-events:none;
+  }
+  .legend .dot{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; }
+
+  /* ---------- FLEET TABLE ---------- */
+  table{ width:100%; border-collapse:collapse; font-family:var(--mono); font-size:12px; }
+  thead th{
+    text-align:left;
+    font-size:10px;
+    letter-spacing:.08em;
+    text-transform:uppercase;
+    color:var(--text-dim);
+    padding:8px 10px;
+    border-bottom:1px solid var(--border);
+    font-weight:500;
+  }
+  tbody td{
+    padding:9px 10px;
+    border-bottom:1px solid var(--border);
+  }
+  tbody tr{ cursor:pointer; transition:background .12s; }
+  tbody tr:hover{ background:var(--panel-alt); }
+  tbody tr.selected{ background:#232a35; }
+  tbody tr:last-child td{ border-bottom:none; }
+  .pill{
+    display:inline-block;
+    font-size:10px;
+    letter-spacing:.06em;
+    padding:3px 8px;
+    border-radius:20px;
+    font-weight:600;
+  }
+  .pill.SAFE{ background:rgba(63,182,139,.15); color:var(--green); }
+  .pill.WARNING{ background:rgba(245,166,35,.15); color:var(--amber); }
+  .pill.CRITICAL{ background:rgba(228,72,60,.18); color:var(--red); animation:pulse-red 1s infinite; }
+  .pill.STALLED{ background:rgba(137,146,163,.18); color:var(--gray); }
+  @keyframes pulse-red{ 0%,100%{opacity:1;} 50%{opacity:.55;} }
+
+  /* ---------- DETAIL PANEL ---------- */
+  .detail-body{ padding:14px; }
+  .detail-vid{
+    font-family:var(--display);
+    font-size:20px;
+    letter-spacing:.03em;
+    margin-bottom:2px;
+  }
+  .detail-sub{ font-family:var(--mono); font-size:11px; color:var(--text-dim); margin-bottom:12px; }
+  .sensor-row{
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:var(--mono); font-size:12px;
+    padding:7px 0; border-bottom:1px dashed var(--border);
+  }
+  .sensor-row:last-of-type{ border-bottom:none; }
+  .sensor-name{ color:var(--text-dim); }
+  .sensor-val{ display:flex; align-items:center; gap:7px; }
+  .dot-status{ width:8px; height:8px; border-radius:50%; }
+  .dot-status.ok{ background:var(--green); }
+  .dot-status.no{ background:#3a4050; }
+
+  .gauge-wrap{ display:flex; align-items:center; gap:16px; margin-top:14px; padding-top:12px; border-top:1px solid var(--border); }
+  .gauge-num{ font-family:var(--mono); }
+  .gauge-num .big{ font-size:26px; font-weight:600; }
+  .gauge-num .u{ font-size:11px; color:var(--text-dim); }
+  .gauge-label{ font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--text-dim); margin-top:2px; }
+
+  /* ---------- LOG ---------- */
+  .log-body{ max-height:210px; overflow-y:auto; padding:6px 14px 12px; font-family:var(--mono); font-size:11.5px; }
+  .log-row{ padding:6px 0; border-bottom:1px dashed var(--border); color:var(--text-dim); }
+  .log-row:last-child{ border-bottom:none; }
+  .log-row .t{ color:#586071; margin-right:8px; }
+  .log-row.SAFE .who{ color:var(--green); }
+  .log-row.WARNING .who{ color:var(--amber); }
+  .log-row.CRITICAL .who{ color:var(--red); }
+  .log-row.STALLED .who{ color:var(--gray); }
+  .log-row.EVENT .who{ color:var(--cyan); }
+
+  footer.note{
+    margin-top:18px;
+    border:1px solid var(--border);
+    border-radius:6px;
+    background:var(--panel);
+    padding:14px 18px;
+    font-size:12.5px;
+    color:var(--text-dim);
+    line-height:1.6;
+  }
+  footer.note b{ color:var(--text); }
+  footer.note code{ font-family:var(--mono); background:var(--panel-alt); padding:1px 5px; border-radius:3px; color:var(--amber); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div>
+      <p class="brand-eyebrow">SIH 26007 · NMDC Bailadila &nbsp;—&nbsp; Prototype Build</p>
+      <h1>MineSafe<span>-Fog</span></h1>
+      <p class="subtitle">AI multi-sensor mine-vehicle safety system. This is a live, running simulation of the haul-road logic — sensor fusion, time-to-collision, V2V comms and control-room monitoring — not a mockup.</p>
+    </div>
+    <div class="hud-chips">
+      <div class="chip"><span class="lbl">Sim clock</span><b id="chipClock">00:00</b></div>
+      <div class="chip" id="chipVis"><span class="lbl">Visibility</span><b id="chipVisVal">— m</b></div>
+      <div class="chip"><span class="lbl">Rec. speed</span><b id="chipSpeed">— km/h</b></div>
+      <div class="chip"><span class="lbl">Fleet status</span><b id="chipFleet">5 / 5 safe</b></div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <label for="fogSlider">Fog intensity</label>
+      <input type="range" id="fogSlider" min="0" max="100" value="55" />
+    </div>
+    <div class="ctrl-group">
+      <button id="btnPlay" class="primary">⏸ Pause</button>
+    </div>
+    <div class="ctrl-group">
+      <button id="btnStall" class="danger">⚠ Trigger stalled-truck scenario</button>
+    </div>
+    <div class="ctrl-group">
+      <button id="btnReset">↺ Reset simulation</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- MAP -->
+    <div class="panel">
+      <div class="panel-head">
+        <h2>Haul road — live sensor view</h2>
+        <span class="tag">SECTOR 4 · BAILADILA LOOP</span>
+      </div>
+      <div class="map-scroll">
+        <div class="map-wrap" id="mapWrap">
+          <svg id="roadSvg" viewBox="0 0 900 560">
+            <defs>
+              <linearGradient id="roadGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2b303a"/>
+                <stop offset="100%" stop-color="#252a33"/>
+              </linearGradient>
+            </defs>
+            <path id="haulPath" d="M 140,470 C 50,470 45,380 45,300 C 45,210 60,120 160,90 C 260,60 350,75 410,130 C 470,185 455,245 530,265 C 610,287 700,250 760,270 C 830,293 845,360 800,400 C 750,445 660,420 590,430 C 500,443 470,480 400,480 C 320,480 260,470 220,460 C 190,452 165,465 140,470 Z"
+                  fill="none" stroke="url(#roadGrad)" stroke-width="30" stroke-linejoin="round"/>
+            <path d="M 140,470 C 50,470 45,380 45,300 C 45,210 60,120 160,90 C 260,60 350,75 410,130 C 470,185 455,245 530,265 C 610,287 700,250 760,270 C 830,293 845,360 800,400 C 750,445 660,420 590,430 C 500,443 470,480 400,480 C 320,480 260,470 220,460 C 190,452 165,465 140,470 Z"
+                  fill="none" stroke="#4a4230" stroke-width="1.5" stroke-dasharray="10 10" opacity="0.55"/>
+            <text class="landmark" x="70" y="80">⛏ PIT A — LOADING ZONE</text>
+            <text class="landmark" x="690" y="255">CRUSHER STATION</text>
+            <text class="landmark" x="300" y="500">WORKSHOP / STOCKYARD</text>
+
+            <g id="v2vLayer"></g>
+            <g id="ringLayer"></g>
+            <g id="vehicleLayer"></g>
+          </svg>
+          <div class="fog-overlay" id="fogOverlay"></div>
+          <div class="legend">
+            <div><span class="dot" style="background:var(--green)"></span>Safe</div>
+            <div><span class="dot" style="background:var(--amber)"></span>Warning</div>
+            <div><span class="dot" style="background:var(--red)"></span>Critical / TTC&lt;5s</div>
+            <div><span class="dot" style="background:var(--gray)"></span>Stalled</div>
+            <div style="grid-column:1/-1;border-top:1px dashed var(--border);margin-top:2px;padding-top:5px;">
+              Dashed cyan = V2V data link (works regardless of fog) &nbsp;·&nbsp; soft grey haze = human sight limit
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div style="display:flex; flex-direction:column; gap:18px;">
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Control room — fleet status</h2>
+        </div>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Status</th><th>Speed</th><th>Gap ahead</th><th>TTC</th></tr>
+          </thead>
+          <tbody id="fleetBody"></tbody>
+        </table>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Sensor fusion — selected vehicle</h2>
+          <span class="tag" id="detailTag">D-01</span>
+        </div>
+        <div class="detail-body" id="detailBody"><!-- filled by JS --></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Event log</h2>
+        </div>
+        <div class="log-body" id="logBody"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer class="note">
+    <b>How this maps to the problem statement:</b> each dumper carries a simulated Radar / LiDAR / Thermal / Camera stack.
+    Camera range is capped by the fog slider (human-eye equivalent); Radar stays strong through fog; LiDAR degrades
+    under dense fog due to scattering; Thermal degrades only slightly. A reading counts as <b>fused-confirmed</b> when
+    the gap to the vehicle ahead falls inside at least one non-visual sensor's range. Collision risk uses
+    <code>TTC = gap ÷ closing speed</code> — CRITICAL under 5s, WARNING under 15s. The dashed cyan lines are the
+    vehicle-to-vehicle (V2V) mesh: it stays live at any fog level because it doesn't depend on line-of-sight.
+    Recommended speed is a simple <code>f(visibility)</code> placeholder — in a deployed system this would follow
+    NMDC's approved haul-road operating limits.
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  const NS = 'http://www.w3.org/2000/svg';
+  const path = document.getElementById('haulPath');
+  const pathLen = path.getTotalLength();
+  const METERS_TOTAL = 3000; // simulated real length of the haul loop, in metres
+  const mpp = METERS_TOTAL / pathLen; // metres per px
+
+  const STATUS_COLOR = { SAFE:'#3FB68B', WARNING:'#F5A623', CRITICAL:'#E4483C', STALLED:'#8992A3' };
+
+  const vehicleLayer = document.getElementById('vehicleLayer');
+  const ringLayer = document.getElementById('ringLayer');
+  const v2vLayer = document.getElementById('v2vLayer');
+  const fogOverlay = document.getElementById('fogOverlay');
+  const mapWrap = document.getElementById('mapWrap');
+
+  const initialSpec = [
+    {id:'D-01', maxSpeed:28},
+    {id:'D-02', maxSpeed:22},
+    {id:'D-03', maxSpeed:32},
+    {id:'D-04', maxSpeed:18},
+    {id:'D-05', maxSpeed:26},
+  ];
+
+  let vehicles = [];
+  let fogPercent = 55;
+  let running = true;
+  let simTime = 0;
+  let selectedId = 'D-01';
+  let lastTs = null;
+  let logEntries = [];
+
+  function lerp(a,b,t){ return a + (b-a)*t; }
+  function clamp(v,lo,hi){ return Math.max(lo, Math.min(hi, v)); }
+
+  function visibilityMeters(){ return lerp(300, 5, fogPercent/100); }
+  function recommendedSpeedKmh(){
+    const v = visibilityMeters();
+    if (v < 8) return 5;
+    return clamp(Math.round(v*0.3), 5, 35);
+  }
+  function sensorRanges(){
+    const f = fogPercent/100;
+    return {
+      camera: visibilityMeters(),
+      radar: lerp(150,140,f),
+      lidar: lerp(120,40,f),
+      thermal: lerp(100,72,f),
+    };
+  }
+
+  function initVehicles(){
+    vehicles = initialSpec.map((v,i)=>({
+      ...v,
+      distance: (pathLen/initialSpec.length)*i,
+      speedKmh: v.maxSpeed,
+      status:'SAFE',
+      prevStatus:'SAFE',
+      stalledUntil:0,
+      gapM:null, ttc:Infinity, aheadId:null, detected:{},
+    }));
+  }
+
+  function fmtClock(t){
+    const m = Math.floor(t/60).toString().padStart(2,'0');
+    const s = Math.floor(t%60).toString().padStart(2,'0');
+    return m+':'+s;
+  }
+
+  function log(msg, cls){
+    const entry = { t: fmtClock(simTime), msg, cls: cls||'EVENT' };
+    logEntries.unshift(entry);
+    if (logEntries.length > 40) logEntries.pop();
+    renderLog();
+  }
+
+  function renderLog(){
+    const body = document.getElementById('logBody');
+    body.innerHTML = logEntries.map(e =>
+      `<div class="log-row ${e.cls}"><span class="t">${e.t}</span><span class="who">${e.msg}</span></div>`
+    ).join('');
+  }
+
+  // ---------- vehicle DOM markers ----------
+  const markerEls = {};
+  vehicleLayer.innerHTML = '';
+  initialSpec.forEach(v=>{
+    const g = document.createElementNS(NS,'g');
+    g.setAttribute('class','vmarker');
+    g.style.cursor = 'pointer';
+    g.addEventListener('click', ()=>{ selectedId = v.id; renderDetail(); renderFleet(); });
+
+    const tri = document.createElementNS(NS,'polygon');
+    tri.setAttribute('points','-9,-6 10,0 -9,6');
+    tri.setAttribute('stroke','#0b0d11');
+    tri.setAttribute('stroke-width','1.5');
+    g.appendChild(tri);
+
+    const label = document.createElementNS(NS,'text');
+    label.setAttribute('y','-13');
+    label.setAttribute('text-anchor','middle');
+    label.setAttribute('font-family','IBM Plex Mono, monospace');
+    label.setAttribute('font-size','10.5');
+    label.setAttribute('fill','#EDEFF2');
+    label.textContent = v.id;
+    g.appendChild(label);
+
+    vehicleLayer.appendChild(g);
+    markerEls[v.id] = { g, tri };
+  });
+
+  const selRing = document.createElementNS(NS,'circle');
+  selRing.setAttribute('r','16');
+  selRing.setAttribute('fill','none');
+  selRing.setAttribute('stroke','#4FD3E0');
+  selRing.setAttribute('stroke-width','1.5');
+  selRing.setAttribute('opacity','0.85');
+  ringLayer.appendChild(selRing);
+
+  const sensorRing = document.createElementNS(NS,'circle');
+  sensorRing.setAttribute('fill','none');
+  sensorRing.setAttribute('stroke-dasharray','5 6');
+  sensorRing.setAttribute('stroke-width','1.3');
+  ringLayer.appendChild(sensorRing);
+
+  // ---------- simulation step ----------
+  function step(dt){
+    const recSpeed = recommendedSpeedKmh();
+
+    vehicles.forEach(v=>{
+      if (simTime < v.stalledUntil){
+        v.speedKmh = 0;
+      } else {
+        v.speedKmh = Math.min(v.maxSpeed, recSpeed);
+      }
+      const mPerS = v.speedKmh * 1000/3600;
+      v.distance = (v.distance + (mPerS/mpp) * dt + pathLen) % pathLen;
+    });
+
+    const order = [...vehicles].sort((a,b)=>a.distance-b.distance);
+    const ranges = sensorRanges();
+    const maxSensor = Math.max(ranges.radar, ranges.lidar, ranges.thermal);
+
+    order.forEach((v,idx)=>{
+      const next = order[(idx+1)%order.length];
+      const gapPx = (next.distance - v.distance + pathLen) % pathLen;
+      const gapM = Math.max(0.5, gapPx*mpp);
+      v.gapM = gapM;
+      v.aheadId = next.id;
+
+      const closingKmh = v.speedKmh - next.speedKmh;
+      const closingMs = closingKmh * 1000/3600;
+
+      v.detected = {
+        radar: gapM <= ranges.radar,
+        lidar: gapM <= ranges.lidar,
+        thermal: gapM <= ranges.thermal,
+        camera: gapM <= ranges.camera,
+      };
+      const fused = v.detected.radar || v.detected.lidar || v.detected.thermal;
+
+      let ttc = Infinity;
+      if (fused && closingMs > 0.05) ttc = gapM / closingMs;
+      v.ttc = ttc;
+
+      v.prevStatus = v.status;
+      if (simTime < v.stalledUntil){
+        v.status = 'STALLED';
+      } else if (ttc <= 5){
+        v.status = 'CRITICAL';
+      } else if (ttc <= 15){
+        v.status = 'WARNING';
+      } else {
+        v.status = 'SAFE';
+      }
+
+      if (v.status !== v.prevStatus){
+        if (v.status==='CRITICAL') log(`${v.id} escalated to CRITICAL — TTC ${ttc.toFixed(1)}s to ${next.id}`, 'CRITICAL');
+        else if (v.status==='WARNING') log(`${v.id} raised to WARNING — closing on ${next.id}`, 'WARNING');
+        else if (v.status==='STALLED') log(`${v.id} reporting mechanical stall`, 'STALLED');
+        else if (v.prevStatus==='CRITICAL' || v.prevStatus==='WARNING' || v.prevStatus==='STALLED')
+          log(`${v.id} cleared to SAFE`, 'SAFE');
+      }
+    });
+  }
+
+  // ---------- rendering ----------
+  function render(){
+    const vis = visibilityMeters();
+    const visPx = vis / mpp;
+
+    document.getElementById('chipClock').textContent = fmtClock(simTime);
+    const vc = document.getElementById('chipVisVal');
+    vc.textContent = Math.round(vis) + ' m';
+    document.getElementById('chipVis').className = 'chip' + (vis<20?' crit':vis<80?' warn':'');
+    document.getElementById('chipSpeed').textContent = recommendedSpeedKmh() + ' km/h';
+
+    const counts = {SAFE:0,WARNING:0,CRITICAL:0,STALLED:0};
+    vehicles.forEach(v=>counts[v.status]++);
+    document.getElementById('chipFleet').textContent = `${counts.SAFE} / ${vehicles.length} safe`;
+    document.getElementById('chipFleet').parentElement.className = 'chip' + (counts.CRITICAL>0?' crit':counts.WARNING>0?' warn':'');
+
+    fogOverlay.style.background = `rgba(139,149,161,${clamp(fogPercent/100*0.92,0.05,0.92)})`;
+
+    let maskParts = [];
+    vehicles.forEach(v=>{
+      const p = path.getPointAtLength(v.distance);
+      const p2 = path.getPointAtLength((v.distance+2)%pathLen);
+      const angle = Math.atan2(p2.y-p.y, p2.x-p.x) * 180/Math.PI;
+      const m = markerEls[v.id];
+      m.g.setAttribute('transform', `translate(${p.x},${p.y}) rotate(${angle})`);
+      m.tri.setAttribute('fill', STATUS_COLOR[v.status]);
+      v._x = p.x; v._y = p.y;
+
+      const r = Math.max(18, visPx);
+      maskParts.push(`radial-gradient(circle at ${p.x}px ${p.y}px, transparent 0px, transparent ${r}px, black ${r+55}px)`);
+    });
+    const maskCss = maskParts.join(',');
+    fogOverlay.style.maskImage = maskCss;
+    fogOverlay.style.webkitMaskImage = maskCss;
+    fogOverlay.style.maskComposite = 'intersect';
+    fogOverlay.style.webkitMaskComposite = 'source-in, xor';
+
+    v2vLayer.innerHTML = '';
+    for (let i=0;i<vehicles.length;i++){
+      for (let j=i+1;j<vehicles.length;j++){
+        const a = vehicles[i], b = vehicles[j];
+        const dx = a._x-b._x, dy=a._y-b._y;
+        const distM = Math.hypot(dx,dy)*mpp;
+        if (distM <= 320){
+          const line = document.createElementNS(NS,'line');
+          line.setAttribute('x1',a._x); line.setAttribute('y1',a._y);
+          line.setAttribute('x2',b._x); line.setAttribute('y2',b._y);
+          line.setAttribute('stroke','#4FD3E0');
+          line.setAttribute('stroke-width','1');
+          line.setAttribute('stroke-dasharray','3 5');
+          line.setAttribute('opacity','0.55');
+          v2vLayer.appendChild(line);
+        }
+      }
+    }
+
+    const sel = vehicles.find(v=>v.id===selectedId);
+    if (sel){
+      selRing.setAttribute('cx', sel._x);
+      selRing.setAttribute('cy', sel._y);
+      const ranges = sensorRanges();
+      const maxR = Math.max(ranges.radar, ranges.lidar, ranges.thermal) / mpp;
+      sensorRing.setAttribute('cx', sel._x);
+      sensorRing.setAttribute('cy', sel._y);
+      sensorRing.setAttribute('r', maxR);
+      sensorRing.setAttribute('stroke', STATUS_COLOR[sel.status]);
+    }
+
+    renderFleet();
+    renderDetail();
+  }
+
+  function renderFleet(){
+    const body = document.getElementById('fleetBody');
+    const order = [...vehicles].sort((a,b)=>a.id.localeCompare(b.id));
+    body.innerHTML = order.map(v=>{
+      const ttcTxt = (v.ttc===Infinity) ? '—' : v.ttc.toFixed(1)+'s';
+      return `<tr class="${v.id===selectedId?'selected':''}" data-id="${v.id}">
+        <td>${v.id}</td>
+        <td><span class="pill ${v.status}">${v.status}</span></td>
+        <td>${Math.round(v.speedKmh)} km/h</td>
+        <td>${v.gapM?Math.round(v.gapM)+' m':'—'}</td>
+        <td>${ttcTxt}</td>
+      </tr>`;
+    }).join('');
+    body.querySelectorAll('tr').forEach(tr=>{
+      tr.addEventListener('click', ()=>{ selectedId = tr.dataset.id; renderFleet(); renderDetail(); });
+    });
+  }
+
+  function renderDetail(){
+    const v = vehicles.find(x=>x.id===selectedId);
+    if (!v) return;
+    document.getElementById('detailTag').textContent = v.id + ' · SELECTED';
+    const ranges = sensorRanges();
+    const rows = [
+      ['Radar', v.detected.radar, ranges.radar],
+      ['LiDAR', v.detected.lidar, ranges.lidar],
+      ['Thermal camera', v.detected.thermal, ranges.thermal],
+      ['RGB camera (human-eye eq.)', v.detected.camera, ranges.camera],
+    ];
+    const sensorHtml = rows.map(([name,ok,range])=>`
+      <div class="sensor-row">
+        <span class="sensor-name">${name}</span>
+        <span class="sensor-val">
+          <span class="dot-status ${ok?'ok':'no'}"></span>
+          ${ok ? Math.round(v.gapM)+' m confirmed' : 'range '+Math.round(range)+'m — no contact'}
+        </span>
+      </div>`).join('');
+
+    const ttcPct = v.ttc===Infinity ? 1 : clamp(v.ttc,0,20)/20;
+    const arcColor = STATUS_COLOR[v.status];
+    const circ = 2*Math.PI*34*0.5; // semicircle length
+    const dash = circ*ttcPct;
+
+    document.getElementById('detailBody').innerHTML = `
+      <div class="detail-vid">${v.id} <span style="color:${arcColor};font-size:13px;">● ${v.status}</span></div>
+      <div class="detail-sub">Tracking ahead: ${v.aheadId} &nbsp;·&nbsp; gap ${v.gapM?Math.round(v.gapM):'—'} m &nbsp;·&nbsp; speed ${Math.round(v.speedKmh)} km/h</div>
+      ${sensorHtml}
+      <div class="gauge-wrap">
+        <svg width="90" height="52" viewBox="0 0 90 52">
+          <path d="M 8 44 A 34 34 0 0 1 82 44" fill="none" stroke="#2C313C" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 8 44 A 34 34 0 0 1 82 44" fill="none" stroke="${arcColor}" stroke-width="7" stroke-linecap="round"
+                stroke-dasharray="${dash} 999"/>
+        </svg>
+        <div class="gauge-num">
+          <div class="big">${v.ttc===Infinity?'—':v.ttc.toFixed(1)}<span class="u">${v.ttc===Infinity?'':'s'}</span></div>
+          <div class="gauge-label">Time to collision</div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---------- responsive scale ----------
+  function fitScale(){
+    const scrollEl = document.querySelector('.map-scroll');
+    const avail = scrollEl.clientWidth - 4;
+    const scale = Math.min(1, avail/900);
+    mapWrap.style.transform = `scale(${scale})`;
+    mapWrap.style.marginBottom = (560*scale - 560) + 'px';
+  }
+  window.addEventListener('resize', fitScale);
+
+  // ---------- main loop ----------
+  function frame(ts){
+    if (lastTs===null) lastTs = ts;
+    const dt = Math.min(0.1, (ts-lastTs)/1000);
+    lastTs = ts;
+    if (running){
+      simTime += dt;
+      step(dt);
+    }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- controls ----------
+  document.getElementById('fogSlider').addEventListener('input', e=>{
+    fogPercent = +e.target.value;
+  });
+  document.getElementById('btnPlay').addEventListener('click', e=>{
+    running = !running;
+    e.target.textContent = running ? '⏸ Pause' : '▶ Resume';
+  });
+  document.getElementById('btnStall').addEventListener('click', ()=>{
+    const candidates = vehicles.filter(v=>simTime >= v.stalledUntil);
+    const v = candidates[Math.floor(Math.random()*candidates.length)] || vehicles[0];
+    v.stalledUntil = simTime + 12;
+    log(`Manual trigger — ${v.id} simulated as stalled on haul road for 12s`, 'EVENT');
+  });
+  document.getElementById('btnReset').addEventListener('click', ()=>{
+    initVehicles();
+    simTime = 0;
+    logEntries = [];
+    document.getElementById('fogSlider').value = 55;
+    fogPercent = 55;
+    log('Simulation reset', 'EVENT');
+  });
+
+  // ---------- init ----------
+  initVehicles();
+  log('MineSafe-Fog prototype initialised — 5 dumpers on Sector 4 haul loop', 'EVENT');
+  fitScale();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
